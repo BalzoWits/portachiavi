@@ -9,7 +9,7 @@ Online: https://balzowits.github.io/portachiavi/
 
 - **Disegno**: SVG (forme piene e contorni, con le trasformazioni) oppure immagine raster, tracciata con soglia regolabile (PNG trasparenti: conta la parte opaca).
   Le parti chiare possono diventare vuoti (occhi bianchi, dettagli). Il disegno si scala in mm e si può ingrossare.
-- **Testo**: una o più righe sotto/sopra/a lato del disegno, oppure solo testo, con 10 font (OFL/Apache, onts/).
+- **Testo**: una o più righe sotto/sopra/a lato del disegno, oppure solo testo, con 10 font (OFL/Apache, `fonts/`).
 - **Base**: contorno del disegno (margine, arrotondamento: 0 = spigoli vivi, senza buchi), rettangolo o cerchio; bordo rialzato facoltativo nel colore del disegno.
 - **Anello**: esterno (linguetta raccordata) o foro interno (la base si allunga a targhetta se serve); gradi scritti, cursore o trascinamento nell'anteprima.
 - **Retro**: testo inciso dal lato del piatto, specchiato, con vista "Retro" nell'anteprima.
