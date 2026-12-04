@@ -121,6 +121,43 @@ export const TEXT = {
   'Non riesco a leggere questa immagine. Prova a salvarla come PNG o JPG.': 'Cannot read this image. Try saving it as PNG or JPG.',
   'Formato non riconosciuto: usa un file SVG, PNG o JPG.': 'Unknown format: use an SVG, PNG or JPG file.',
 
+  // testo, bordo, anello interno, retro
+  'Testo': 'Text',
+  'Scrivi un nome… (a capo = nuova riga)': 'Type a name… (Enter = new line)',
+  'Font': 'Font',
+  'Altezza lettere': 'Letter height',
+  'Posizione del testo': 'Text position',
+  'Sotto': 'Below',
+  'Sopra': 'Above',
+  'Sinistra': 'Left',
+  'Destra': 'Right',
+  'Distanza dal disegno': 'Distance from design',
+  'Solo testo': 'Text only',
+  'Il testo fa parte del disegno: stesso colore e stessa base. Sotto i 5 mm di altezza le lettere vengono sottili: meglio un font spesso. "Solo testo" toglie il disegno.':
+    'The text is part of the design: same color and same base. Below 5 mm letters get thin: prefer a bold font. "Text only" removes the design.',
+  'Bebas Neue (alto e stretto)': 'Bebas Neue (tall, narrow)',
+  'Cinzel (classico)': 'Cinzel (classic)',
+  'Pacifico (corsivo)': 'Pacifico (script)',
+  'Lobster (corsivo)': 'Lobster (script)',
+  'Permanent Marker (pennarello)': 'Permanent Marker (marker)',
+  'Bordo rialzato': 'Raised border',
+  'Larghezza bordo': 'Border width',
+  'Tipo di anello': 'Loop type',
+  'Esterno': 'Outside',
+  'Foro interno': 'Inner hole',
+  'Retro': 'Back',
+  'Testo inciso sul retro (facoltativo)': 'Text engraved on the back (optional)',
+  'Inciso nel lato appoggiato sul piatto e specchiato: si legge girando il portachiavi. Usa il font del testo. Per vederlo scegli la vista "Retro".':
+    'Engraved into the side lying on the bed, mirrored: it reads correctly when you flip the keychain. Uses the text font. Pick the "Back" view to see it.',
+  'Cosa viene preso': 'What gets picked up',
+  'Anteprima della maschera': 'Mask preview',
+  'Carico il font…': 'Loading font…',
+  'Non riesco a caricare il font': 'Cannot load the font',
+  'Scrivi un testo o togli "Solo testo".': 'Type some text or turn off "Text only".',
+  "La base è troppo piccola per un foro interno: usa l'anello esterno, un foro più piccolo o una base più grande.": 'The base is too small for an inner hole: use the outside loop, a smaller hole or a bigger base.',
+  "Il foro interno è troppo vicino al bordo: il bordo attorno al foro resta sottile. Spostalo verso l'interno (Sposta negativo).": 'The inner hole is too close to the edge: the rim around it is thin. Move it inwards (negative Offset).',
+  'Il testo sul retro esce dalla base o arriva troppo vicino al bordo o al foro: rimpiccioliscilo.': 'The back text goes past the base or too close to the edge or hole: make it smaller.',
+
   // messaggi
   'Il disegno è vuoto.': 'The design is empty.',
   'La base è vuota: aumenta il margine.': 'The base is empty: increase the margin.',
@@ -149,7 +186,7 @@ export const HTML = {
 export const PATTERNS = [
   [new RegExp(`^Pronto · ${N} ms$`), 'Ready · $1 ms'],
   [new RegExp(`^Ci sono tratti più sottili di ${N} mm \\(in rosso\\): rischiano di non stamparsi\\. Prova "Ingrossa il disegno"\\.$`), 'Some strokes are thinner than $1 mm (in red): they may not print. Try "Thicken design".'],
-  [new RegExp(`^L'intarsio \\(${N} mm\\) lascia meno di ${N} mm di base: aumenta lo spessore o riduci la profondità\\.$`), 'The inlay ($1 mm) leaves less than $2 mm of base: increase the thickness or reduce the depth.'],
-  [new RegExp(`^L'incisione \\(${N} mm\\) lascia meno di ${N} mm di base: aumenta lo spessore o riduci la profondità\\.$`), 'The engraving ($1 mm) leaves less than $2 mm of base: increase the thickness or reduce the depth.'],
+  [new RegExp(`^(L'intarsio|L'incisione|Il testo sul retro) \\(${N} mm\\) lascia meno di ${N} mm di base: aumenta lo spessore o riduci la profondità\\.$`),
+    (_, w, a, b) => `The ${{ "L'intarsio": 'inlay', "L'incisione": 'engraving', 'Il testo sul retro': 'back text' }[w]} (${a} mm) leaves less than ${b} mm of base: increase the thickness or reduce the depth.`],
   [/^Errore nel caricare il motore 3D: (.*)$/, 'Could not load the 3D engine: $1'],
 ];

@@ -98,5 +98,18 @@ export function rasterOps(img, { threshold = 128, invert = false, lightAsHoles =
     return l && r && t && b;
   });
   if (touches) notes.push('La forma arriva su tutti i bordi dell\'immagine: forse sta prendendo lo sfondo. Prova "Inverti" o sposta la soglia.');
-  return { ops: [{ kind: 'fill', rule: 'evenodd', polys }], notes, lightFound: false };
+  return { ops: [{ kind: 'fill', rule: 'evenodd', polys }], notes, lightFound: false, mask: { f, W, H, threshold } };
+}
+
+// anteprima della maschera: in colore la forma presa, scuro il resto
+export function drawMask(mask, canvas) {
+  const { f, W, H, threshold } = mask;
+  canvas.width = W; canvas.height = H;
+  const g = canvas.getContext('2d');
+  const im = g.createImageData(W, H);
+  for (let j = 0, i = 0; j < f.length; j++, i += 4) {
+    const on = f[j] >= threshold;
+    im.data[i] = on ? 232 : 22; im.data[i + 1] = on ? 194 : 22; im.data[i + 2] = on ? 122 : 27; im.data[i + 3] = 255;
+  }
+  g.putImageData(im, 0, 0);
 }

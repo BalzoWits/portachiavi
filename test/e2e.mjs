@@ -94,6 +94,39 @@ try {
   await shot('5-anello-alto');
 
   check(ang > 60 && ang < 120, `cursore non aggiornato dal trascinamento`);
+  // testo sotto il disegno, font corsivo, bordo rialzato
+  await page.fill('#text', 'Andrea');
+  await page.selectOption('#font', 'pacifico');
+  await page.check('#rim');
+  await ready();
+  console.log('testo + bordo:', await status(), await page.textContent('#sizeTxt'), JSON.stringify(await warns()));
+  check(/Pronto/.test(await status()), 'testo non pronto');
+  await page.click('label:has(input[name=view][value=persp])');
+  await page.waitForTimeout(500);
+  await shot('10-testo-bordo');
+  // solo testo, anello interno, retro inciso
+  await page.check('#textOnly');
+  await page.click('label:has(input[name=shape][value=rettangolo])');
+  await page.click('label:has(input[name=ringType][value=interno])');
+  await page.fill('#ringAngle', '180'); await page.press('#ringAngle', 'Tab');
+  await page.fill('#margin', '4');
+  await page.fill('#backText', 'tel 333 1234567');
+  await page.fill('#backSize', '3');
+  await page.selectOption('#font', 'montserrat-700');
+  await ready();
+  console.log('solo testo interno + retro:', await status(), await page.textContent('#sizeTxt'), JSON.stringify(await warns()));
+  check(/Pronto/.test(await status()), 'solo testo non pronto');
+  await page.click('label:has(input[name=view][value=top])'); await page.waitForTimeout(500);
+  await shot('11-solo-testo-interno');
+  await page.click('label:has(input[name=view][value=back])'); await page.waitForTimeout(500);
+  await shot('12-retro');
+  // torna al disegno per le prove successive
+  await page.uncheck('#textOnly'); await page.fill('#text', ''); await page.fill('#backText', ''); await page.uncheck('#rim');
+  await page.click('label:has(input[name=ringType][value=esterno])');
+  await page.click('label:has(input[name=shape][value=contorno])');
+  await page.click('label:has(input[name=view][value=top])');
+  await ready();
+
   // download
   const [d1] = await Promise.all([page.waitForEvent('download'), page.click('#dl3mf')]);
   await d1.saveAs('out/' + d1.suggestedFilename());
@@ -124,6 +157,7 @@ try {
     console.log(`${name}:`, await status(), await page.textContent('#sizeTxt'), 'soglia', await page.inputValue('#threshold'), JSON.stringify(await warns()));
     check(/Pronto/.test(await status()), `${name} non pronto`);
     check(!(await page.isHidden('#rasterBox')), `${name}: manca la soglia`);
+    check(await page.$eval('#maskPrev', (c) => c.width > 0 && c.offsetHeight > 0), `${name}: manca l'anteprima della maschera`);
     await shot(`7-${name.replace(/\W/g, '_')}`);
   };
   // "JPG": scuro su bianco, con un occhio bianco e una scritta

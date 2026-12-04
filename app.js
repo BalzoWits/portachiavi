@@ -2,9 +2,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from './lib/OrbitControls.js';
 import Module from './lib/manifold.js';
-import { DEFAULTS, buildDesign, buildKeychain, merged } from './keychain.js';
+import { DEFAULTS, buildDesign, buildKeychain, composeDesign, merged } from './keychain.js';
+import { textSection } from './text.js';
+import { parse as parseFont } from './lib/opentype.module.js';
 import { parseSVG } from './svg.js';
-import { loadRaster, rasterOps } from './raster.js';
+import { loadRaster, rasterOps, drawMask } from './raster.js';
 import { toSTL, to3MF } from './export.js';
 import { initI18n, t, isEn } from './i18n.js';
 import * as EN from './i18n-en.js';
@@ -23,10 +25,36 @@ const PRINT = { layer: 0.2, walls: 3, infill: 20 };
 const bambuSettings = { layer_height: String(PRINT.layer), wall_loops: String(PRINT.walls), sparse_infill_density: `${PRINT.infill}%`, enable_support: '0' };
 
 // ---------------------------------------------------------------- parametri
-const NUM = ['width', 'grow', 'margin', 'smooth', 'corner', 'T', 'H', 'ringAngle', 'hole', 'ringWall', 'ringShift', 'minWidth', 'threshold'];
-const CHK = ['fillHoles', 'ring', 'lightAsHoles', 'invert'];
-const UI_DEFAULTS = { threshold: 128, invert: false }; // solo per le immagini raster
-const RADIO = ['shape', 'mode'];
+const NUM = ['width', 'grow', 'margin', 'smooth', 'corner', 'T', 'H', 'ringAngle', 'hole', 'ringWall', 'ringShift', 'minWidth', 'threshold', 'textSize', 'textGap', 'rimWidth', 'backSize', 'backDepth'];
+const CHK = ['fillHoles', 'ring', 'lightAsHoles', 'invert', 'textOnly', 'rim'];
+const STR = ['text', 'backText', 'font']; // testi scritti dall'utente e font scelto
+// parametri che keychain.js non conosce (immagini raster, testo)
+const UI_DEFAULTS = { threshold: 128, invert: false, textSize: 6, backSize: 4, textOnly: false, text: '', backText: '', font: 'montserrat-700' };
+const RADIO = ['shape', 'mode', 'textPos', 'ringType'];
+
+// font del testo (OFL / Apache, licenze in fonts/licenses)
+const FONTS = [
+  ['montserrat-700', 'Montserrat Bold'],
+  ['roboto-black', 'Roboto Black'],
+  ['bebas-neue', 'Bebas Neue (alto e stretto)'],
+  ['oswald-700', 'Oswald'],
+  ['roboto-slab-700', 'Roboto Slab'],
+  ['cinzel-700', 'Cinzel (classico)'],
+  ['pacifico', 'Pacifico (corsivo)'],
+  ['lobster', 'Lobster (corsivo)'],
+  ['permanent-marker', 'Permanent Marker (pennarello)'],
+  ['black-ops-one', 'Black Ops One (stencil)'],
+];
+for (const [id, name] of FONTS) { const o = document.createElement('option'); o.value = id; o.textContent = name; $('font').appendChild(o); }
+const fonts = {}; // id -> font letto | promessa in corso
+function getFont(id) {
+  if (fonts[id] && !(fonts[id] instanceof Promise)) return fonts[id];
+  if (!fonts[id]) {
+    fonts[id] = fetch(`fonts/${id}.woff`).then((r) => r.arrayBuffer()).then((b) => { fonts[id] = parseFont(b); schedule(0); })
+      .catch(() => { delete fonts[id]; setStatus(t('Non riesco a caricare il font'), true); });
+  }
+  return null;
+}
 const COLORS = ['color1', 'color2'];
 
 function readParams() {
@@ -35,10 +63,13 @@ function readParams() {
   for (const k of CHK) p[k] = $(k).checked;
   for (const k of RADIO) p[k] = document.querySelector(`input[name=${k}]:checked`).value;
   for (const k of COLORS) p[k] = $(k).value;
+  for (const k of STR) p[k] = $(k).value;
+  if (!FONTS.some(([id]) => id === p.font)) p.font = UI_DEFAULTS.font;
   // limiti minimi: un valore fuori scala non deve rompere la geometria
   p.width = Math.max(5, p.width); p.T = Math.max(0.6, p.T); p.H = Math.max(0.2, p.H);
   p.hole = Math.max(1, p.hole); p.ringWall = Math.max(0.8, p.ringWall); p.minWidth = Math.max(0.2, p.minWidth);
   p.margin = Math.max(0, p.margin); p.grow = Math.max(0, p.grow);
+  p.textSize = Math.max(1, p.textSize); p.backSize = Math.max(1, p.backSize); p.rimWidth = Math.max(0.4, p.rimWidth);
   return p;
 }
 
@@ -47,6 +78,7 @@ function writeParams(p) {
   for (const k of CHK) if (p[k] != null) $(k).checked = p[k];
   for (const k of RADIO) if (p[k] != null) { const r = document.querySelector(`input[name=${k}][value="${p[k]}"]`); if (r) r.checked = true; }
   for (const k of COLORS) if (p[k]) $(k).value = p[k];
+  for (const k of STR) if (p[k] != null) $(k).value = p[k];
 }
 
 const SHAPE_HINT = {
@@ -69,6 +101,8 @@ function syncUi(p) {
   $('HLabel').textContent = p.mode === 'rilievo' ? 'Rilievo' : 'Profondità';
   $('color2').closest('label').hidden = !(p.mode === 'rilievo' || p.mode === 'filo');
   $('ringBox').hidden = !p.ring;
+  $('rimBox').hidden = p.mode === 'inciso';
+  $('rimWidthWrap').hidden = !p.rim;
   if (document.activeElement !== $('ringAngleRange')) $('ringAngleRange').value = ((Math.round(p.ringAngle) % 360) + 360) % 360;
   const raster = state.kind === 'img';
   $('rasterBox').hidden = !raster;
@@ -84,6 +118,7 @@ const state = {
   parsed: null,                 // { ops, notes, lightFound }
   parsedKey: '',
   design: null, designKey: '',
+  text: null, textKey: '', back: null, backKey: '',
   result: null,
 };
 
@@ -128,6 +163,7 @@ scene.add(group);
 const matBase = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.05 });
 const matTop = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.05 });
 const matThin = new THREE.MeshBasicMaterial({ color: 0xff4d4d });
+const matBack = new THREE.MeshBasicMaterial({ color: 0x0b0b0e });
 
 function geomOf(mesh) {
   const { vertProperties: V, triVerts: T, numProp: np } = mesh;
@@ -139,12 +175,26 @@ function geomOf(mesh) {
   return g;
 }
 
+// vista Retro: il portachiavi si gira (rotazione attorno a Y), così il testo specchiato si legge
+function placeGroup() {
+  const back = document.querySelector('input[name=view]:checked').value === 'back';
+  const r = state.result;
+  group.rotation.y = back ? Math.PI : 0;
+  group.position.set(back && r ? 2 * r.center[0] : 0, 0, back && r ? r.info.size[2] : 0);
+  grid.visible = true;
+}
+
 function showResult(r, p) {
   for (const c of [...group.children]) { group.remove(c); c.geometry.dispose(); }
+  placeGroup();
   matBase.color.set(p.color1);
   matTop.color.set(p.color2);
   group.add(new THREE.Mesh(geomOf(r.base.getMesh()), matBase));
   if (r.top) group.add(new THREE.Mesh(geomOf(r.top.getMesh()), matTop));
+  // fondo dell'incisione del retro, più scuro: senza, dalla vista Retro si vede appena
+  if (r.back && !r.back.isEmpty()) {
+    group.add(new THREE.Mesh(geomOf(r.back.extrude(0.02).translate([0, 0, p.backDepth - 0.05]).getMesh()), matBack));
+  }
   if (r.thin) {
     const z = p.mode === 'rilievo' ? p.T + p.H : p.T;
     const m = new THREE.Mesh(geomOf(r.thin.extrude(0.06).translate([0, 0, z + 0.02]).getMesh()), matThin);
@@ -159,7 +209,8 @@ function fitCamera(view) {
   const c = r ? r.center : [0, 0];
   const d = s * 2.1 + 20;
   controls.target.set(c[0], c[1], 0);
-  if (view === 'top') camera.position.set(c[0], c[1] - 0.001, d * 1.05);
+  placeGroup();
+  if (view === 'top' || view === 'back') camera.position.set(c[0], c[1] - 0.001, d * 1.05);
   else camera.position.set(c[0] - d * 0.25, c[1] - d * 0.75, d * 0.7);
   controls.update();
   fitted = true;
@@ -180,7 +231,7 @@ const ray = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 function hitPlane(ev) {
   const r = state.result, p = readParams();
-  if (!r || !r.ring) return null;
+  if (!r || !r.ring || document.querySelector('input[name=view]:checked').value === 'back') return null;
   const rect = renderer.domElement.getBoundingClientRect();
   ndc.set(((ev.clientX - rect.left) / rect.width) * 2 - 1, -((ev.clientY - rect.top) / rect.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);
@@ -234,29 +285,44 @@ function build() {
   syncUi(p);
   store.set('params', p);
   if (!state.wasm || !state.kind) return;
+  const hasText = !!p.text.trim(), hasBack = !!p.backText.trim();
+  const font = hasText || hasBack ? getFont(p.font) : null;
+  if ((hasText || hasBack) && !font) { setStatus(t('Carico il font…')); return; }
   $('busy').classList.add('on');
   const t0 = performance.now();
   try {
-    const pk = state.kind === 'img' ? `img|${p.lightAsHoles}|${p.threshold}|${p.invert}` : `svg|${p.lightAsHoles}`;
-    if (!state.parsed || state.parsedKey !== pk) {
-      state.parsed = null;
-      state.parsed = state.kind === 'img'
-        ? rasterOps(state.img, { threshold: p.threshold, invert: p.invert, lightAsHoles: p.lightAsHoles })
-        : parseSVG(state.svg, { lightAsHoles: p.lightAsHoles });
-      state.parsedKey = pk;
-      state.designKey = '';
+    const { CrossSection } = state.wasm;
+    const tk = `${p.font}|${p.text}|${p.textSize}`;
+    if (state.textKey !== tk) { state.text = hasText ? textSection(CrossSection, font, p.text, p.textSize) : null; state.textKey = tk; }
+    const bk = `${p.font}|${p.backText}|${p.backSize}`;
+    if (state.backKey !== bk) { state.back = hasBack ? textSection(CrossSection, font, p.backText, p.backSize) : null; state.backKey = bk; }
+    let design = null, notes = [];
+    if (p.textOnly) {
+      if (!state.text) throw new Error('Scrivi un testo o togli "Solo testo".');
+    } else {
+      const pk = state.kind === 'img' ? `img|${p.lightAsHoles}|${p.threshold}|${p.invert}` : `svg|${p.lightAsHoles}`;
+      if (!state.parsed || state.parsedKey !== pk) {
+        state.parsed = null;
+        state.parsed = state.kind === 'img'
+          ? rasterOps(state.img, { threshold: p.threshold, invert: p.invert, lightAsHoles: p.lightAsHoles })
+          : parseSVG(state.svg, { lightAsHoles: p.lightAsHoles });
+        state.parsedKey = pk;
+        state.designKey = '';
+        if (state.parsed.mask) drawMask(state.parsed.mask, $('maskPrev'));
+      }
+      const dk = `${pk}|${p.width}`;
+      if (state.designKey !== dk) {
+        state.design = buildDesign(state.wasm, state.parsed.ops, p);
+        state.designKey = dk;
+      }
+      if (!state.design) throw new Error('Il disegno è vuoto: forse è tutto chiaro? Prova a togliere "Le parti chiare sono vuoti".');
+      design = state.design;
+      notes = state.parsed.notes;
     }
-    const dk = `${pk}|${p.width}`;
-    if (state.designKey !== dk) {
-      state.design = buildDesign(state.wasm, state.parsed.ops, p);
-      state.designKey = dk;
-    }
-    if (!state.design) throw new Error('Il disegno è vuoto: forse è tutto chiaro? Prova a togliere "Le parti chiare sono vuoti".');
-    const r = buildKeychain(state.wasm, state.design, p);
+    const r = buildKeychain(state.wasm, composeDesign(design, state.text, p), p, state.back);
     state.result = r;
     showResult(r, p);
     if (!fitted) fitCamera(document.querySelector('input[name=view]:checked').value);
-    const notes = [...state.parsed.notes];
     showWarnings(r.warnings, notes);
     showInfo(r, p);
     $('empty').hidden = true;
@@ -325,7 +391,7 @@ function save(bytes, name, type) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
-const baseName = () => 'portachiavi-' + ((state.name || 'disegno').replace(/\.svg$/i, '').replace(/[^\w\-]+/g, '_').slice(0, 40) || 'disegno');
+const baseName = () => 'portachiavi-' + ((readParams().textOnly ? readParams().text.split('\n')[0] : state.name || 'disegno').replace(/\.svg$/i, '').replace(/[^\w\-]+/g, '_').slice(0, 40) || 'disegno');
 
 function download3MF() {
   const r = state.result;
@@ -402,7 +468,7 @@ async function loadExample(id) {
 for (const b of document.querySelectorAll('[data-ex]')) b.onclick = () => loadExample(b.dataset.ex);
 
 // ---------------------------------------------------------------- avvio
-for (const el of document.querySelectorAll('.panel input')) {
+for (const el of document.querySelectorAll('.panel input, .panel textarea, .panel select')) {
   if (el.type === 'file') continue;
   el.addEventListener('input', () => schedule(el.type === 'range' ? 20 : 120));
   el.addEventListener('change', () => schedule(0));

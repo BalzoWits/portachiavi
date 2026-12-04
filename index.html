@@ -54,9 +54,36 @@
           <label class="chk opt"><input id="invert" type="checkbox"> Inverti (disegno chiaro su fondo scuro)</label>
           <button type="button" id="autoThreshold" class="ghost small-btn">Soglia automatica</button>
         </div>
+        <div class="maskwrap"><span class="muted0">Cosa viene preso</span><canvas id="maskPrev" class="maskprev" aria-label="Anteprima della maschera"></canvas></div>
         <p class="hint">Da un'immagine si ricavano i contorni: con un PNG trasparente la forma è la parte non trasparente, altrimenti le parti scure. Più bassa la soglia, più grigi chiari diventano forma. Vengono meglio i disegni netti, a pochi colori, su fondo uniforme.</p>
       </div>
       <p class="hint" id="svgHint">Si usano le forme piene e i contorni dell'SVG. Il testo va prima convertito in tracciati. "Ingrossa" allarga tutte le linee: serve per i tratti troppo fini.</p>
+    </section>
+
+    <section>
+      <h2>Testo</h2>
+      <textarea id="text" rows="2" placeholder="Scrivi un nome… (a capo = nuova riga)" translate="no" spellcheck="false"></textarea>
+      <div class="row">
+        <label>Font
+          <select id="font"></select>
+        </label>
+        <label>Altezza lettere <span class="unit">mm</span>
+          <input id="textSize" type="number" min="2" max="40" step="0.5" value="6">
+        </label>
+      </div>
+      <div class="seg" role="radiogroup" aria-label="Posizione del testo">
+        <label><input type="radio" name="textPos" value="sotto" checked> Sotto</label>
+        <label><input type="radio" name="textPos" value="sopra"> Sopra</label>
+        <label><input type="radio" name="textPos" value="sinistra"> Sinistra</label>
+        <label><input type="radio" name="textPos" value="destra"> Destra</label>
+      </div>
+      <div class="row">
+        <label>Distanza dal disegno <span class="unit">mm</span>
+          <input id="textGap" type="number" min="-10" max="20" step="0.5" value="2">
+        </label>
+        <label class="chk opt chk-bottom"><input id="textOnly" type="checkbox"> Solo testo</label>
+      </div>
+      <p class="hint">Il testo fa parte del disegno: stesso colore e stessa base. Sotto i 5 mm di altezza le lettere vengono sottili: meglio un font spesso. "Solo testo" toglie il disegno.</p>
     </section>
 
     <section>
@@ -77,6 +104,14 @@
           <input id="corner" type="number" min="0" max="30" step="0.5" value="4">
         </label>
       </div>
+      <div id="rimBox">
+        <div class="row">
+          <label class="chk opt chk-bottom"><input id="rim" type="checkbox"> Bordo rialzato</label>
+          <label id="rimWidthWrap">Larghezza bordo <span class="unit">mm</span>
+            <input id="rimWidth" type="number" min="0.8" max="5" step="0.2" value="1.2">
+          </label>
+        </div>
+      </div>
       <label class="chk opt" id="fillHolesWrap"><input id="fillHoles" type="checkbox" checked> Base senza buchi (riempie l'interno delle lettere)</label>
       <p class="hint" id="shapeHint"></p>
     </section>
@@ -85,6 +120,10 @@
       <h2>Anello</h2>
       <label class="chk opt"><input id="ring" type="checkbox" checked> Anello per il portachiavi</label>
       <div id="ringBox">
+        <div class="seg" role="radiogroup" aria-label="Tipo di anello">
+          <label><input type="radio" name="ringType" value="esterno" checked> Esterno</label>
+          <label><input type="radio" name="ringType" value="interno"> Foro interno</label>
+        </div>
         <div class="anglerow">
           <label>Posizione <span class="unit">gradi</span>
             <input id="ringAngleRange" type="range" min="0" max="359" step="1" value="90" aria-label="Posizione dell'anello">
@@ -137,6 +176,19 @@
     </section>
 
     <section>
+      <h2>Retro</h2>
+      <textarea id="backText" rows="2" placeholder="Testo inciso sul retro (facoltativo)" translate="no" spellcheck="false"></textarea>
+      <div class="row">
+        <label>Altezza lettere <span class="unit">mm</span>
+          <input id="backSize" type="number" min="2" max="30" step="0.5" value="4">
+        </label>
+        <label>Profondità <span class="unit">mm</span>
+          <input id="backDepth" type="number" min="0.2" max="2" step="0.2" value="0.6">
+        </label>
+      </div>
+      <p class="hint">Inciso nel lato appoggiato sul piatto e specchiato: si legge girando il portachiavi. Usa il font del testo. Per vederlo scegli la vista "Retro".</p>
+    </section>
+    <section>
       <h2>Scarica</h2>
       <div class="dl">
         <button id="dl3mf" type="button" class="primary" disabled>Portachiavi (.3mf)</button>
@@ -171,6 +223,7 @@
         <div class="seg small" role="radiogroup" aria-label="Vista">
           <label><input type="radio" name="view" value="persp" checked> 3D</label>
           <label><input type="radio" name="view" value="top"> Dall'alto</label>
+          <label><input type="radio" name="view" value="back"> Retro</label>
         </div>
       </div>
       <div id="viewer" class="viewer"><div id="busy" class="busy">Genero il portachiavi…</div>

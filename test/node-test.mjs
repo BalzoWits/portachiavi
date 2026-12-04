@@ -71,5 +71,58 @@ let err = '';
 try { buildKeychain(wasm, design, { ...DEFAULTS, mode: 'inciso', T: 1.5, H: 1.2 }); } catch (e) { err = e.message; }
 check(err.includes('base'), 'manca errore incisione troppo profonda');
 
+// ---- testo (font veri), anello interno, bordo rialzato, retro
+const { parse } = await import('../lib/opentype.module.js');
+const { textSection } = await import('../text.js');
+const { composeDesign } = await import('../keychain.js');
+const { readFileSync } = await import('node:fs');
+const font = (id) => { const b = readFileSync(`fonts/${id}.woff`); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
+for (const id of ['montserrat-700', 'pacifico', 'bebas-neue', 'permanent-marker']) {
+  const tx = textSection(wasm.CrossSection, font(id), 'Andrea\nJ 123', 6);
+  const tb = tx.bounds();
+  check(tx && !tx.isEmpty() && tb.max[1] - tb.min[1] > 12 && tb.max[1] - tb.min[1] < 20, `testo ${id}: altezza ${tb.max[1] - tb.min[1]}`);
+  const r = buildKeychain(wasm, composeDesign(design, tx, { ...DEFAULTS, textPos: 'sotto' }), DEFAULTS);
+  check(merged(r).status() === 'NoError', `testo ${id}: solido`);
+  console.log(`testo ${id.padEnd(17)} ${r.info.size.map((v) => v.toFixed(1)).join(' x ')} mm ${r.warnings.join(' | ')}`);
+}
+const txt = textSection(wasm.CrossSection, font('montserrat-700'), 'CIAO', 6);
+const tOnly = buildKeychain(wasm, composeDesign(null, txt, DEFAULTS), { ...DEFAULTS, ringAngle: 180 });
+check(merged(tOnly).decompose().length === 1, 'solo testo: pezzi staccati');
+for (const pos of ['sopra', 'destra', 'sinistra']) {
+  const cd = composeDesign(design, txt, { ...DEFAULTS, textPos: pos });
+  const b = cd.bounds(), d0 = design.bounds();
+  const ok = pos === 'sopra' ? b.max[1] > d0.max[1] + 7 : pos === 'destra' ? b.max[0] > d0.max[0] + 15 : b.min[0] < d0.min[0] - 15;
+  check(ok, `testo ${pos}: posizione`);
+}
+// anello interno: un pezzo solo, foro dentro la base, il disegno sta fuori dalla corona
+const sqBig = buildDesign(wasm, [{ kind: 'fill', rule: 'nonzero', polys: [[[0, 0], [40, 0], [40, 30], [0, 30]], [[10, 10], [30, 10], [30, 20], [10, 20]].reverse()] }], DEFAULTS);
+const rIn = buildKeychain(wasm, sqBig, { ...DEFAULTS, shape: 'rettangolo', margin: 9, ringType: 'interno' });
+check(merged(rIn).decompose().length === 1 && merged(rIn).genus() >= 1, 'anello interno: solido');
+check(rIn.info.size[1] < 30 + 18 + 0.1, `anello interno: sporge (${rIn.info.size})`);
+// solo testo con foro interno: la base si allunga, il foro non tocca le lettere
+const rInT = buildKeychain(wasm, txt, { ...DEFAULTS, shape: 'rettangolo', ringType: 'interno', ringAngle: 180 });
+check(!rInT.warnings.some((w) => w.includes('taglia')), 'solo testo interno: il foro taglia le lettere');
+check(rInT.info.size[0] > txt.bounds().max[0] - txt.bounds().min[0] + 2 * DEFAULTS.margin + 5, 'solo testo interno: base non allungata');
+check(merged(rInT).decompose().length === 1, 'solo testo interno: pezzi');
+check(rIn.inside.intersect(wasm.CrossSection.circle(rIn.ring.rh + 0.75, 48).translate(rIn.ring.center)).area() < 0.01, 'anello interno: disegno a meno di 0,8 mm dal foro');
+// bordo rialzato nel secondo colore
+const rRim = buildKeychain(wasm, design, { ...DEFAULTS, rim: true, rimWidth: 1.2 });
+check(rRim.top.volume() > buildKeychain(wasm, design, DEFAULTS).top.volume() + 20, 'bordo rialzato mancante');
+const rRimF = buildKeychain(wasm, design, { ...DEFAULTS, rim: true, mode: 'filo' });
+check(rRimF.base.intersect(rRimF.top).volume() < 1e-3, 'bordo a filo: compenetrazione');
+// retro: incisione dal basso, specchiata
+const back = textSection(wasm.CrossSection, font('montserrat-700'), 'R', 8);
+const rBack = buildKeychain(wasm, design, { ...DEFAULTS, shape: 'rettangolo' }, back);
+const rNo = buildKeychain(wasm, design, { ...DEFAULTS, shape: 'rettangolo' });
+check(rBack.base.volume() < rNo.base.volume() - 5, 'retro non inciso');
+check(rBack.back.bounds().max[0] - rBack.ring.base[0] < -(back.bounds().min[0]) + 0.01, 'retro: R non specchiata');
+const bottom = rBack.base.trimByPlane([0, 0, -1], -0.3); // fetta sotto z=0,3: deve avere i buchi della R
+const topSlice = (m) => m.trimByPlane([0, 0, 1], 2.5).volume(); // fetta in alto: non deve cambiare
+check(rNo.base.trimByPlane([0, 0, -1], -0.3).volume() - bottom.volume() > 0.3 * back.area() * 0.9, 'retro: lettere non scavate dal piatto');
+check(Math.abs(topSlice(rBack.base) - topSlice(rNo.base)) < 1e-3, 'retro: incisione oltre la profondità');
+let errB = '';
+try { buildKeychain(wasm, design, { ...DEFAULTS, mode: 'filo', T: 2.2, H: 1.2, backDepth: 0.6 }, back); } catch (e) { errB = e.message; }
+check(errB.includes('lascia meno'), 'manca errore intarsio + retro troppo profondi');
+
 console.log(fail ? `\n${fail} ERRORI` : '\nTutto ok');
 process.exit(fail ? 1 : 0);
