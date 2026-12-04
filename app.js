@@ -4,6 +4,7 @@ import { OrbitControls } from './lib/OrbitControls.js';
 import Module from './lib/manifold.js';
 import { DEFAULTS, buildDesign, buildKeychain, composeDesign, merged } from './keychain.js';
 import { textSection } from './text.js';
+import { qrSection } from './qr.js';
 import { parse as parseFont } from './lib/opentype.module.js';
 import { parseSVG } from './svg.js';
 import { loadRaster, rasterOps, drawMask } from './raster.js';
@@ -25,12 +26,12 @@ const PRINT = { layer: 0.2, walls: 3, infill: 20 };
 const bambuSettings = { layer_height: String(PRINT.layer), wall_loops: String(PRINT.walls), sparse_infill_density: `${PRINT.infill}%`, enable_support: '0' };
 
 // ---------------------------------------------------------------- parametri
-const NUM = ['width', 'grow', 'margin', 'smooth', 'corner', 'T', 'H', 'ringAngle', 'hole', 'ringWall', 'ringShift', 'minWidth', 'threshold', 'textSize', 'textGap', 'rimWidth', 'backSize', 'backDepth'];
-const CHK = ['fillHoles', 'ring', 'lightAsHoles', 'invert', 'textOnly', 'rim'];
-const STR = ['text', 'backText', 'font']; // testi scritti dall'utente e font scelto
+const NUM = ['width', 'grow', 'margin', 'smooth', 'corner', 'T', 'H', 'ringAngle', 'hole', 'ringWall', 'ringShift', 'minWidth', 'threshold', 'textSize', 'textGap', 'rimWidth', 'backSize', 'backDepth', 'backWidth'];
+const CHK = ['fillHoles', 'ring', 'lightAsHoles', 'invert', 'textOnly', 'rim', 'backInvert', 'backFill'];
+const STR = ['text', 'backText', 'font', 'qrText']; // testi scritti dall'utente e font scelto
 // parametri che keychain.js non conosce (immagini raster, testo)
-const UI_DEFAULTS = { threshold: 128, invert: false, textSize: 6, backSize: 4, textOnly: false, text: '', backText: '', font: 'montserrat-700' };
-const RADIO = ['shape', 'mode', 'textPos', 'ringType'];
+const UI_DEFAULTS = { threshold: 128, invert: false, textSize: 6, backSize: 4, textOnly: false, text: '', backText: '', font: 'montserrat-700', backWidth: 25, backInvert: false, qrText: '', backKind: 'testo' };
+const RADIO = ['shape', 'mode', 'textPos', 'ringType', 'backKind'];
 
 // font del testo (OFL / Apache, licenze in fonts/licenses)
 const FONTS = [
@@ -86,6 +87,11 @@ const SHAPE_HINT = {
   rettangolo: 'Una targhetta rettangolare attorno al disegno, con gli angoli arrotondati.',
   cerchio: 'Un medaglione rotondo attorno al disegno.',
 };
+const BACK_HINT = {
+  testo: 'Inciso nel lato appoggiato sul piatto e specchiato: si legge girando il portachiavi. Usa il font del testo. Per vederlo scegli la vista "Retro".',
+  immagine: 'Incisa specchiata nel lato del piatto (SVG, oppure PNG/JPG con soglia automatica). "Inverti" scambia pieni e vuoti. Per vederla scegli la vista "Retro".',
+  qr: 'Il QR si legge bene solo a due colori: attiva "Riempi col 2° colore". Servono moduli scuri su fondo chiaro: base chiara e secondo colore scuro, oppure "Inverti" con una base scura. Moduli da almeno 0,8 mm.',
+};
 const MODE_HINT = {
   rilievo: 'Il disegno sporge sopra la base: due colori con il cambio filamento, oppure uno solo.',
   filo: 'Il disegno è incassato nella base e arriva a filo: superficie liscia, a due colori.',
@@ -102,6 +108,13 @@ function syncUi(p) {
   $('color2').closest('label').hidden = !(p.mode === 'rilievo' || p.mode === 'filo');
   $('ringBox').hidden = !p.ring;
   $('rimBox').hidden = p.mode === 'inciso';
+  $('backTextBox').hidden = p.backKind !== 'testo';
+  $('backImgBox').hidden = p.backKind !== 'immagine';
+  $('backQrBox').hidden = p.backKind !== 'qr';
+  $('backSizeRow').hidden = p.backKind === 'testo';
+  $('backHint').textContent = BACK_HINT[p.backKind];
+  $('backImgName').textContent = state.backImg ? state.backImg.name : t('nessuna immagine');
+  $('backImgClear').hidden = !state.backImg;
   $('rimWidthWrap').hidden = !p.rim;
   if (document.activeElement !== $('ringAngleRange')) $('ringAngleRange').value = ((Math.round(p.ringAngle) % 360) + 360) % 360;
   const raster = state.kind === 'img';
@@ -118,7 +131,8 @@ const state = {
   parsed: null,                 // { ops, notes, lightFound }
   parsedKey: '',
   design: null, designKey: '',
-  text: null, textKey: '', back: null, backKey: '',
+  text: null, textKey: '', back: null, backKey: '', backNotes: [],
+  backImg: null, // immagine del retro: { id, kind: 'svg'|'img', svg, img, name }
   result: null,
 };
 
@@ -192,7 +206,7 @@ function showResult(r, p) {
   group.add(new THREE.Mesh(geomOf(r.base.getMesh()), matBase));
   if (r.top) group.add(new THREE.Mesh(geomOf(r.top.getMesh()), matTop));
   // fondo dell'incisione del retro, più scuro: senza, dalla vista Retro si vede appena
-  if (r.back && !r.back.isEmpty()) {
+  if (r.back && !r.back.isEmpty() && !p.backFill) {
     group.add(new THREE.Mesh(geomOf(r.back.extrude(0.02).translate([0, 0, p.backDepth - 0.05]).getMesh()), matBack));
   }
   if (r.thin) {
@@ -285,7 +299,7 @@ function build() {
   syncUi(p);
   store.set('params', p);
   if (!state.wasm || !state.kind) return;
-  const hasText = !!p.text.trim(), hasBack = !!p.backText.trim();
+  const hasText = !!p.text.trim(), hasBack = p.backKind === 'testo' && !!p.backText.trim();
   const font = hasText || hasBack ? getFont(p.font) : null;
   if ((hasText || hasBack) && !font) { setStatus(t('Carico il font…')); return; }
   $('busy').classList.add('on');
@@ -294,8 +308,8 @@ function build() {
     const { CrossSection } = state.wasm;
     const tk = `${p.font}|${p.text}|${p.textSize}`;
     if (state.textKey !== tk) { state.text = hasText ? textSection(CrossSection, font, p.text, p.textSize) : null; state.textKey = tk; }
-    const bk = `${p.font}|${p.backText}|${p.backSize}`;
-    if (state.backKey !== bk) { state.back = hasBack ? textSection(CrossSection, font, p.backText, p.backSize) : null; state.backKey = bk; }
+    const bk = backKey(p);
+    if (state.backKey !== bk) { buildBack(p, font); state.backKey = bk; }
     let design = null, notes = [];
     if (p.textOnly) {
       if (!state.text) throw new Error('Scrivi un testo o togli "Solo testo".');
@@ -323,7 +337,7 @@ function build() {
     state.result = r;
     showResult(r, p);
     if (!fitted) fitCamera(document.querySelector('input[name=view]:checked').value);
-    showWarnings(r.warnings, notes);
+    showWarnings([...r.warnings, ...state.backNotes], notes);
     showInfo(r, p);
     $('empty').hidden = true;
     setDownloads(true, r);
@@ -341,6 +355,60 @@ function build() {
     $('busy').classList.remove('on');
   }
 }
+
+// ---- retro: testo, immagine o QR, in mm e centrato (keychain.js lo specchia e lo incide)
+function backKey(p) {
+  if (p.backKind === 'testo') return `t|${p.font}|${p.backText}|${p.backSize}`;
+  if (p.backKind === 'qr') return `q|${p.qrText}|${p.backWidth}|${p.backInvert}|${p.backFill}`;
+  return `i|${state.backImg ? state.backImg.id : ''}|${p.backWidth}|${p.backInvert}`;
+}
+
+function buildBack(p, font) {
+  const { CrossSection } = state.wasm;
+  state.back = null; state.backNotes = [];
+  if (p.backKind === 'testo') {
+    if (p.backText.trim()) state.back = textSection(CrossSection, font, p.backText, p.backSize);
+  } else if (p.backKind === 'qr') {
+    if (!p.qrText) return;
+    const q = qrSection(CrossSection, p.qrText, p.backWidth, { invert: p.backInvert });
+    state.back = q.cs;
+    if (q.module < 0.8) state.backNotes.push(`I quadratini del QR sono di ${fmt(q.module, 2)} mm: sotto 0,8 mm rischiano di non leggersi. Ingrandisci il QR o accorcia il testo.`);
+    if (!p.backFill) state.backNotes.push('Un QR solo inciso, dello stesso colore della base, si legge male: attiva "Riempi col 2° colore".');
+  } else if (state.backImg) {
+    const b = state.backImg;
+    const parsed = b.kind === 'svg' ? parseSVG(b.svg, { lightAsHoles: true }) : rasterOps(b.img, { threshold: b.img.otsu, invert: p.backInvert, lightAsHoles: true });
+    let cs = buildDesign(state.wasm, parsed.ops, { width: p.backWidth });
+    if (!cs) throw new Error('L\'immagine del retro è vuota.');
+    if (b.kind === 'svg' && p.backInvert) { // SVG: inverti = rettangolo attorno meno il disegno
+      const bb = cs.bounds();
+      cs = CrossSection.square([bb.max[0] - bb.min[0] + 2, bb.max[1] - bb.min[1] + 2], true).subtract(cs);
+    }
+    state.back = cs;
+    state.backNotes.push(...parsed.notes);
+  }
+}
+
+async function loadBackFile(f, restore = null) {
+  try {
+    if (restore ? restore.kind === 'svg' : (/\.svg$/i.test(f.name) || f.type === 'image/svg+xml')) {
+      const svg = restore ? restore.data : await f.text();
+      state.backImg = { id: Date.now(), kind: 'svg', svg, name: restore ? restore.name : f.name };
+      if (!restore) store.set('backSrc', svg.length < 1.5e6 ? { kind: 'svg', name: f.name, data: svg } : null);
+    } else {
+      const blob = restore ? await (await fetch(restore.data)).blob() : f;
+      const img = await loadRaster(blob);
+      state.backImg = { id: Date.now(), kind: 'img', img, name: restore ? restore.name : f.name };
+      if (!restore && !store.set('backSrc', img.dataUrl.length < 3e6 ? { kind: 'img', name: f.name, data: img.dataUrl } : null)) store.set('backSrc', null);
+    }
+  } catch {
+    showWarnings(['Non riesco a leggere questa immagine. Prova a salvarla come PNG o JPG.']);
+    return;
+  }
+  schedule(0);
+}
+$('backImgBtn').onclick = () => $('backFile').click();
+$('backFile').onchange = (e) => { if (e.target.files[0]) loadBackFile(e.target.files[0]); e.target.value = ''; };
+$('backImgClear').onclick = () => { state.backImg = null; store.set('backSrc', null); schedule(0); };
 
 function showInfo(r, p) {
   const [w, h, z] = r.info.size;
@@ -401,7 +469,7 @@ function download3MF() {
     : [{ name: t('Portachiavi'), mesh: r.base.getMesh(), extruder: 1 }];
   const bytes = to3MF([{ name: t('Portachiavi'), parts, settings: bambuSettings }], {
     title: baseName(), offset: [-r.center[0], -r.center[1]],
-    meta: { Description: t('Portachiavi generato da un disegno SVG') },
+    meta: { Description: t('Portachiavi generato con Portachiavi 3D') },
   });
   save(bytes, baseName() + '.3mf', 'model/3mf');
 }
@@ -481,11 +549,13 @@ writeParams({ ...DEFAULTS, ...UI_DEFAULTS, ...store.get('params', {}) });
 syncUi(readParams());
 settingsTable();
 
-window.portachiavi = { state, camera, controls, fitCamera, rebuild, loadSVG, openFile };
+window.portachiavi = { state, camera, controls, fitCamera, rebuild, loadSVG, openFile, loadBackFile };
 
 Module().then(async (w) => {
   w.setup();
   state.wasm = w;
+  const backSrc = store.get('backSrc', null);
+  if (backSrc) await loadBackFile(null, backSrc);
   const svg = store.get('svg', null), img = store.get('img', null);
   if (store.get('kind', 'svg') === 'img' && img) await loadImage(await (await fetch(img)).blob(), store.get('name', 'immagine.png'), true);
   else if (svg) loadSVG(svg, store.get('name', 'disegno.svg'));

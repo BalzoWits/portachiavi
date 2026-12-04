@@ -120,6 +120,30 @@ try {
   await shot('11-solo-testo-interno');
   await page.click('label:has(input[name=view][value=back])'); await page.waitForTimeout(500);
   await shot('12-retro');
+  // retro: QR riempito, poi immagine SVG
+  await page.uncheck('#textOnly');
+  await page.click('label:has(input[name=shape][value=cerchio])');
+  await page.click('label:has(input[name=ringType][value=esterno])');
+  await page.fill('#margin', '3');
+  await page.click('label:has(input[name=backKind][value=qr])');
+  await page.fill('#qrText', 'https://balzowits.github.io/portachiavi/');
+  await ready();
+  check((await warns()).some((w) => w.includes('Riempi')), 'QR non riempito: manca avviso');
+  await page.check('#backFill');
+  await ready();
+  console.log('QR:', await status(), JSON.stringify(await warns()), await page.$$eval('#info dd', (l) => l.map((x) => x.textContent).join(' | ')));
+  check(/Pronto/.test(await status()) && !(await warns()).some((w) => /QR|retro/.test(w)), 'QR sul retro');
+  await shot('13-qr-retro');
+  await page.click('label:has(input[name=backKind][value=immagine])');
+  await page.evaluate(async () => { const t = await (await fetch('esempi/stella.svg')).text(); await window.portachiavi.loadBackFile(new File([t], 'stella.svg', { type: 'image/svg+xml' })); });
+  await ready();
+  check((await page.textContent('#backImgName')) === 'stella.svg', 'nome immagine retro');
+  check(/Pronto/.test(await status()), 'immagine retro non pronta');
+  await shot('14-immagine-retro');
+  await page.click('#backImgClear');
+  await page.click('label:has(input[name=backKind][value=testo])');
+  await page.uncheck('#backFill');
+
   // torna al disegno per le prove successive
   await page.uncheck('#textOnly'); await page.fill('#text', ''); await page.fill('#backText', ''); await page.uncheck('#rim');
   await page.click('label:has(input[name=ringType][value=esterno])');

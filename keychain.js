@@ -19,7 +19,8 @@ export const DEFAULTS = {
   textGap: 2,         // distanza tra disegno e testo
   rim: false,         // bordo rialzato (colore del disegno) lungo il contorno della base
   rimWidth: 1.2,
-  backDepth: 0.6,     // profondità del testo inciso sul retro
+  backDepth: 0.6,     // profondità del retro inciso (testo, immagine o QR)
+  backFill: false,    // retro riempito col secondo colore (a filo sul piatto)
   ring: true,
   ringType: 'esterno', // esterno: linguetta fuori dalla base · interno: foro dentro la base
   ringAngle: 90,      // direzione dell'anello dal centro della base (gradi, 0 = destra, 90 = alto)
@@ -249,7 +250,14 @@ export function buildKeychain(wasm, design0, params, back = null) {
     if (!back2D.subtract(outline.offset(-0.8, 'Round', 2, 32)).isEmpty())
       warnings.push('Il testo sul retro esce dalla base o arriva troppo vicino al bordo o al foro: rimpiccioliscilo.');
     back2D = back2D.intersect(outline.offset(-0.4, 'Round', 2, 32));
-    if (!back2D.isEmpty()) solids.base = solids.base.subtract(back2D.extrude(backDepth + 0.01).translate([0, 0, -0.01]));
+    if (!back2D.isEmpty()) {
+      solids.base = solids.base.subtract(back2D.extrude(backDepth + 0.01).translate([0, 0, -0.01]));
+      // riempito col secondo colore: intarsio a filo sulla faccia del piatto (liscia), il QR si legge
+      if (p.backFill) {
+        const fill = back2D.extrude(backDepth);
+        solids.top = solids.top ? solids.top.add(fill) : fill;
+      }
+    }
   }
 
   // ---- tratti troppo sottili: quello che sparisce con un'apertura morfologica di minWidth

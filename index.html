@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Portachiavi da SVG</title>
-<meta name="description" content="Carica un disegno SVG e scarica il portachiavi pronto da stampare in 3D, anche a due colori.">
+<title>Portachiavi 3D</title>
+<meta name="description" content="Carica un disegno (SVG, PNG o JPG) o scrivi un testo e scarica il portachiavi pronto da stampare in 3D, anche a due colori, con QR code sul retro.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='4.5' cy='4.5' r='3' fill='none' stroke='%23e8c27a' stroke-width='1.6'/%3E%3Crect x='6' y='6' width='9' height='9' rx='2.5' fill='%23e8c27a'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 <script src="/torna.js" defer></script>
@@ -12,7 +12,7 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand"><span class="logo">◎</span> Portachiavi da SVG <small>dal disegno vettoriale al file per la stampante 3D</small></div>
+  <div class="brand"><span class="logo">◎</span> Portachiavi 3D <small>dal disegno vettoriale al file per la stampante 3D</small></div>
   <div class="top-right">
     <div id="status" class="status">Caricamento…</div>
     <button id="langBtn" type="button" class="ghost lang"></button>
@@ -177,16 +177,41 @@
 
     <section>
       <h2>Retro</h2>
-      <textarea id="backText" rows="2" placeholder="Testo inciso sul retro (facoltativo)" translate="no" spellcheck="false"></textarea>
-      <div class="row">
+      <div class="seg" role="radiogroup" aria-label="Cosa mettere sul retro">
+        <label><input type="radio" name="backKind" value="testo" checked> Testo</label>
+        <label><input type="radio" name="backKind" value="immagine"> Immagine</label>
+        <label><input type="radio" name="backKind" value="qr"> QR code</label>
+      </div>
+      <div id="backTextBox">
+        <textarea id="backText" rows="2" placeholder="Testo inciso sul retro (facoltativo)" translate="no" spellcheck="false"></textarea>
         <label>Altezza lettere <span class="unit">mm</span>
           <input id="backSize" type="number" min="2" max="30" step="0.5" value="4">
         </label>
+      </div>
+      <div id="backImgBox" hidden>
+        <div class="rrow">
+          <button type="button" id="backImgBtn">Scegli immagine…</button>
+          <span id="backImgName" class="fname2" translate="no"></span>
+          <button type="button" id="backImgClear" class="ghost small-btn">Togli</button>
+        </div>
+        <input id="backFile" type="file" accept=".svg,image/svg+xml,image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden>
+      </div>
+      <div id="backQrBox" hidden>
+        <input id="qrText" type="text" placeholder="https://… oppure un testo, un numero" translate="no" spellcheck="false">
+      </div>
+      <div class="row" id="backSizeRow" hidden>
+        <label>Larghezza <span class="unit">mm</span>
+          <input id="backWidth" type="number" min="5" max="80" step="1" value="25">
+        </label>
+        <label class="chk opt chk-bottom"><input id="backInvert" type="checkbox"> Inverti</label>
+      </div>
+      <div class="row">
         <label>Profondità <span class="unit">mm</span>
           <input id="backDepth" type="number" min="0.2" max="2" step="0.2" value="0.6">
         </label>
+        <label class="chk opt chk-bottom"><input id="backFill" type="checkbox"> Riempi col 2° colore</label>
       </div>
-      <p class="hint">Inciso nel lato appoggiato sul piatto e specchiato: si legge girando il portachiavi. Usa il font del testo. Per vederlo scegli la vista "Retro".</p>
+      <p class="hint" id="backHint"></p>
     </section>
     <section>
       <h2>Scarica</h2>

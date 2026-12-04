@@ -124,5 +124,18 @@ let errB = '';
 try { buildKeychain(wasm, design, { ...DEFAULTS, mode: 'filo', T: 2.2, H: 1.2, backDepth: 0.6 }, back); } catch (e) { errB = e.message; }
 check(errB.includes('lascia meno'), 'manca errore intarsio + retro troppo profondi');
 
+// QR sul retro riempito col secondo colore: due parti senza compenetrazione, il riempimento sta in 0..backDepth
+const { qrSection } = await import('../qr.js');
+const q = qrSection(wasm.CrossSection, 'https://balzowits.github.io/portachiavi/', 22);
+check(q.modules === 29 && Math.abs(q.module - 22 / 29) < 1e-9, `QR: ${q.modules} moduli`);
+const rQ = buildKeychain(wasm, design, { ...DEFAULTS, shape: 'cerchio', margin: 6, mode: 'inciso', backFill: true, backDepth: 0.6 }, q.cs);
+check(rQ.top && rQ.info.twoColor, 'QR riempito: manca il secondo colore');
+check(rQ.base.intersect(rQ.top).volume() < 1e-3, 'QR riempito: compenetrazione');
+const tb = rQ.top.boundingBox();
+check(Math.abs(tb.min[2]) < 1e-6 && Math.abs(tb.max[2] - 0.6) < 1e-6, `QR riempito: quote ${tb.min[2]}..${tb.max[2]}`);
+check(!rQ.warnings.some((w) => w.includes('retro')), 'QR: esce dalla base');
+check(Math.abs(rQ.top.volume() - q.cs.area() * 0.6) < 0.05 * q.cs.area(), 'QR: volume del riempimento');
+writeFileSync('out/qr-retro.3mf', to3MF([{ name: 'Portachiavi', parts: [{ name: 'Base', mesh: rQ.base.getMesh(), extruder: 1 }, { name: 'Disegno', mesh: rQ.top.getMesh(), extruder: 2 }] }], { title: 'qr' }));
+
 console.log(fail ? `\n${fail} ERRORI` : '\nTutto ok');
 process.exit(fail ? 1 : 0);

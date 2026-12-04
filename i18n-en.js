@@ -3,7 +3,7 @@ const N = '([\\d.,]+)'; // un numero, con la virgola (italiano) o il punto (ingl
 
 export const TEXT = {
   // intestazione
-  'Portachiavi da SVG': 'SVG Keychain Maker',
+  'Portachiavi 3D': '3D Keychain',
   'dal disegno vettoriale al file per la stampante 3D': 'from vector drawing to 3D printer file',
   'Caricamento…': 'Loading…',
   'Scarica (.3mf)': 'Download (.3mf)',
@@ -84,7 +84,7 @@ export const TEXT = {
   'due (filamenti 1 e 2)': 'two (filaments 1 and 2)',
   'uno': 'one',
   'Portachiavi': 'Keychain',
-  'Portachiavi generato da un disegno SVG': 'Keychain generated from an SVG drawing',
+  'Portachiavi generato con Portachiavi 3D': 'Keychain made with 3D Keychain',
 
   // come stamparlo
   'Come stamparlo': 'How to print it',
@@ -147,6 +147,23 @@ export const TEXT = {
   'Foro interno': 'Inner hole',
   'Retro': 'Back',
   'Testo inciso sul retro (facoltativo)': 'Text engraved on the back (optional)',
+  'Cosa mettere sul retro': 'What to put on the back',
+  'Immagine': 'Image',
+  'QR code': 'QR code',
+  'Scegli immagine…': 'Choose image…',
+  'Togli': 'Remove',
+  'nessuna immagine': 'no image',
+  'https://… oppure un testo, un numero': 'https://… or some text, a number',
+  'Larghezza': 'Width',
+  'Inverti': 'Invert',
+  'Riempi col 2° colore': 'Fill with 2nd color',
+  'Incisa specchiata nel lato del piatto (SVG, oppure PNG/JPG con soglia automatica). "Inverti" scambia pieni e vuoti. Per vederla scegli la vista "Retro".':
+    'Engraved mirrored into the bed side (SVG, or PNG/JPG with automatic threshold). "Invert" swaps filled and empty. Pick the "Back" view to see it.',
+  'Il QR si legge bene solo a due colori: attiva "Riempi col 2° colore". Servono moduli scuri su fondo chiaro: base chiara e secondo colore scuro, oppure "Inverti" con una base scura. Moduli da almeno 0,8 mm.':
+    'The QR reads well only in two colors: turn on "Fill with 2nd color". It needs dark modules on a light background: light base and dark second color, or "Invert" with a dark base. Modules of at least 0.8 mm.',
+  'Un QR solo inciso, dello stesso colore della base, si legge male: attiva "Riempi col 2° colore".': 'A QR that is only engraved, in the base color, reads poorly: turn on "Fill with 2nd color".',
+  "L'immagine del retro è vuota.": 'The back image is empty.',
+  'Il testo del QR è troppo lungo.': 'The QR text is too long.',
   'Inciso nel lato appoggiato sul piatto e specchiato: si legge girando il portachiavi. Usa il font del testo. Per vederlo scegli la vista "Retro".':
     'Engraved into the side lying on the bed, mirrored: it reads correctly when you flip the keychain. Uses the text font. Pick the "Back" view to see it.',
   'Cosa viene preso': 'What gets picked up',
@@ -184,6 +201,7 @@ export const HTML = {
 };
 
 export const PATTERNS = [
+  [new RegExp(`^I quadratini del QR sono di ${N} mm: sotto 0,8 mm rischiano di non leggersi\\. Ingrandisci il QR o accorcia il testo\\.$`), 'The QR modules are $1 mm: below 0.8 mm they may not scan. Make the QR bigger or the text shorter.'],
   [new RegExp(`^Pronto · ${N} ms$`), 'Ready · $1 ms'],
   [new RegExp(`^Ci sono tratti più sottili di ${N} mm \\(in rosso\\): rischiano di non stamparsi\\. Prova "Ingrossa il disegno"\\.$`), 'Some strokes are thinner than $1 mm (in red): they may not print. Try "Thicken design".'],
   [new RegExp(`^(L'intarsio|L'incisione|Il testo sul retro) \\(${N} mm\\) lascia meno di ${N} mm di base: aumenta lo spessore o riduci la profondità\\.$`),
