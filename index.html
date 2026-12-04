@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portachiavi da SVG</title>
+<meta name="description" content="Carica un disegno SVG e scarica il portachiavi pronto da stampare in 3D, anche a due colori.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='4.5' cy='4.5' r='3' fill='none' stroke='%23e8c27a' stroke-width='1.6'/%3E%3Crect x='6' y='6' width='9' height='9' rx='2.5' fill='%23e8c27a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script src="/torna.js" defer></script>
+<script type="importmap">{ "imports": { "three": "./lib/three.module.js" } }</script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">◎</span> Portachiavi da SVG <small>dal disegno vettoriale al file per la stampante 3D</small></div>
+  <div class="top-right">
+    <div id="status" class="status">Caricamento…</div>
+    <button id="langBtn" type="button" class="ghost lang"></button>
+    <button id="dl3mfTop" type="button" class="primary" disabled>Scarica (.3mf)</button>
+  </div>
+</header>
+
+<main class="layout">
+  <aside class="panel">
+    <section>
+      <h2>Disegno</h2>
+      <div id="drop" class="drop" tabindex="0" role="button" aria-label="Apri un file SVG">
+        <b>Trascina qui un file SVG, PNG o JPG</b>
+        <span>oppure clic per sceglierlo</span>
+        <span id="fileName" class="fname" translate="no"></span>
+      </div>
+      <input id="file" type="file" accept=".svg,image/svg+xml,image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden>
+      <div class="examples">
+        <span class="muted0">Esempi:</span>
+        <button type="button" data-ex="cuore">Cuore</button>
+        <button type="button" data-ex="stella">Stella</button>
+        <button type="button" data-ex="fulmine">Fulmine</button>
+        <button type="button" data-ex="fantasma">Fantasma</button>
+      </div>
+      <div class="row">
+        <label>Larghezza disegno <span class="unit">mm</span>
+          <input id="width" type="number" min="10" max="150" step="1" value="40">
+        </label>
+        <label>Ingrossa il disegno <span class="unit">mm</span>
+          <input id="grow" type="number" min="0" max="2" step="0.05" value="0">
+        </label>
+      </div>
+      <label class="chk opt"><input id="lightAsHoles" type="checkbox" checked> Le parti chiare (bianche) sono vuoti</label>
+      <div id="rasterBox" hidden>
+        <label>Soglia <span class="unit" id="thresholdTxt">128</span>
+          <input id="threshold" type="range" min="5" max="250" step="1" value="128">
+        </label>
+        <div class="rrow">
+          <label class="chk opt"><input id="invert" type="checkbox"> Inverti (disegno chiaro su fondo scuro)</label>
+          <button type="button" id="autoThreshold" class="ghost small-btn">Soglia automatica</button>
+        </div>
+        <p class="hint">Da un'immagine si ricavano i contorni: con un PNG trasparente la forma è la parte non trasparente, altrimenti le parti scure. Più bassa la soglia, più grigi chiari diventano forma. Vengono meglio i disegni netti, a pochi colori, su fondo uniforme.</p>
+      </div>
+      <p class="hint" id="svgHint">Si usano le forme piene e i contorni dell'SVG. Il testo va prima convertito in tracciati. "Ingrossa" allarga tutte le linee: serve per i tratti troppo fini.</p>
+    </section>
+
+    <section>
+      <h2>Base</h2>
+      <div class="seg" role="radiogroup" aria-label="Forma della base">
+        <label><input type="radio" name="shape" value="contorno" checked> Contorno</label>
+        <label><input type="radio" name="shape" value="rettangolo"> Rettangolo</label>
+        <label><input type="radio" name="shape" value="cerchio"> Cerchio</label>
+      </div>
+      <div class="row">
+        <label>Margine <span class="unit">mm</span>
+          <input id="margin" type="number" min="0" max="15" step="0.5" value="3">
+        </label>
+        <label id="smoothWrap">Arrotonda <span class="unit">mm</span>
+          <input id="smooth" type="number" min="0" max="15" step="0.5" value="2">
+        </label>
+        <label id="cornerWrap" hidden>Raggio angoli <span class="unit">mm</span>
+          <input id="corner" type="number" min="0" max="30" step="0.5" value="4">
+        </label>
+      </div>
+      <label class="chk opt" id="fillHolesWrap"><input id="fillHoles" type="checkbox" checked> Base senza buchi (riempie l'interno delle lettere)</label>
+      <p class="hint" id="shapeHint"></p>
+    </section>
+
+    <section>
+      <h2>Anello</h2>
+      <label class="chk opt"><input id="ring" type="checkbox" checked> Anello per il portachiavi</label>
+      <div id="ringBox">
+        <label>Posizione <span class="unit" id="ringAngleTxt">180°</span>
+          <input id="ringAngle" type="range" min="0" max="359" step="1" value="180">
+        </label>
+        <div class="row3">
+          <label>Foro <span class="unit">mm</span>
+            <input id="hole" type="number" min="2" max="12" step="0.5" value="5">
+          </label>
+          <label>Bordo <span class="unit">mm</span>
+            <input id="ringWall" type="number" min="1.6" max="6" step="0.2" value="2.6">
+          </label>
+          <label>Sposta <span class="unit">mm</span>
+            <input id="ringShift" type="number" min="-6" max="10" step="0.5" value="0">
+          </label>
+        </div>
+        <p class="hint">Puoi anche trascinare l'anello nell'anteprima 3D. "Sposta" lo allontana dalla base (o lo fa rientrare, con valori negativi).</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>Stampa</h2>
+      <div class="seg" role="radiogroup" aria-label="Tipo di portachiavi">
+        <label><input type="radio" name="mode" value="rilievo" checked> In rilievo</label>
+        <label><input type="radio" name="mode" value="filo"> A filo</label>
+        <label><input type="radio" name="mode" value="inciso"> Inciso</label>
+        <label><input type="radio" name="mode" value="traforato"> Traforato</label>
+      </div>
+      <p class="hint" id="modeHint"></p>
+      <div class="row">
+        <label>Spessore base <span class="unit">mm</span>
+          <input id="T" type="number" min="1.2" max="8" step="0.2" value="3">
+        </label>
+        <label id="HWrap"><span id="HLabel">Rilievo</span> <span class="unit">mm</span>
+          <input id="H" type="number" min="0.2" max="4" step="0.2" value="1.2">
+        </label>
+      </div>
+      <div class="row" id="colorsRow">
+        <label>Colore base
+          <input id="color1" type="color" value="#2b2d42">
+        </label>
+        <label>Colore disegno
+          <input id="color2" type="color" value="#f2b01e">
+        </label>
+      </div>
+      <label>Tratto minimo <span class="unit">mm</span>
+        <input id="minWidth" type="number" min="0.4" max="2" step="0.1" value="0.8">
+      </label>
+      <p class="hint">Spessori a multipli di 0,2 mm (l'altezza layer): il cambio colore cade esattamente tra due layer. Il tratto minimo serve solo per segnalare in rosso le parti troppo fini.</p>
+    </section>
+
+    <section>
+      <h2>Scarica</h2>
+      <div class="dl">
+        <button id="dl3mf" type="button" class="primary" disabled>Portachiavi (.3mf)</button>
+        <button id="dlStl" type="button" disabled>Tutto <small>STL</small></button>
+        <button id="dlBase" type="button" disabled>Base <small>STL</small></button>
+        <button id="dlTop" type="button" disabled>Disegno <small>STL</small></button>
+      </div>
+      <dl id="info" class="info"></dl>
+    </section>
+
+    <section>
+      <h2>Come stamparlo</h2>
+      <table id="settings" class="settings"></table>
+      <ol class="howto">
+        <li>Apri il <b>.3mf</b> in Bambu Studio o OrcaSlicer: il portachiavi è già appoggiato sul piatto, retro in basso. <b>Niente supporti.</b></li>
+        <li>A due colori (in rilievo o a filo) base e disegno sono due parti dello stesso oggetto, già assegnate ai <b>filamenti 1 e 2</b>: scegli i colori nella lista dei filamenti e stampa.</li>
+        <li>Con un altro slicer, o una stampante senza cambio filamento, usa gli STL separati. In alternativa stampa "Tutto" e cambia filamento a mano alla quota del disegno (pausa al layer).</li>
+        <li>Per un anello robusto lascia almeno 2,5 mm di bordo attorno al foro. Se si rompe, alza lo spessore della base.</li>
+      </ol>
+    </section>
+
+    <section class="credits">
+      <p>Progetto originale. I file si elaborano nel browser: niente viene caricato su un server. Librerie: manifold-3d, three.js.</p>
+    </section>
+  </aside>
+
+  <section class="stage">
+    <ul id="warnings" class="warnings"></ul>
+    <div class="pane">
+      <div class="pane-head">
+        <h3>Anteprima 3D <span class="muted" id="sizeTxt"></span></h3>
+        <div class="seg small" role="radiogroup" aria-label="Vista">
+          <label><input type="radio" name="view" value="persp" checked> 3D</label>
+          <label><input type="radio" name="view" value="top"> Dall'alto</label>
+        </div>
+      </div>
+      <div id="viewer" class="viewer"><div id="busy" class="busy">Genero il portachiavi…</div>
+        <div id="empty" class="empty-msg">Carica un SVG o scegli un esempio</div>
+      </div>
+      <div class="legend"><span class="sw sw-thin"></span> tratti troppo sottili · trascina l'anello per spostarlo · rotella per lo zoom</div>
+    </div>
+  </section>
+</main>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
