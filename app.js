@@ -50,7 +50,7 @@ function writeParams(p) {
 }
 
 const SHAPE_HINT = {
-  contorno: 'Segue la forma del disegno. "Arrotonda" chiude le rientranze strette, per esempio tra le lettere.',
+  contorno: 'Segue la forma del disegno. "Arrotonda" è il raggio degli angoli e chiude le rientranze strette (tra le lettere): 0 = spigoli vivi.',
   rettangolo: 'Una targhetta rettangolare attorno al disegno, con gli angoli arrotondati.',
   cerchio: 'Un medaglione rotondo attorno al disegno.',
 };
@@ -58,7 +58,6 @@ const MODE_HINT = {
   rilievo: 'Il disegno sporge sopra la base: due colori con il cambio filamento, oppure uno solo.',
   filo: 'Il disegno è incassato nella base e arriva a filo: superficie liscia, a due colori.',
   inciso: 'Il disegno è scavato nella base. Un colore solo.',
-  traforato: 'Il disegno diventa un buco passante. Un colore solo.',
 };
 
 function syncUi(p) {
@@ -67,11 +66,10 @@ function syncUi(p) {
   $('cornerWrap').hidden = p.shape !== 'rettangolo';
   $('shapeHint').textContent = SHAPE_HINT[p.shape];
   $('modeHint').textContent = MODE_HINT[p.mode];
-  $('HWrap').hidden = p.mode === 'traforato';
   $('HLabel').textContent = p.mode === 'rilievo' ? 'Rilievo' : 'Profondità';
   $('color2').closest('label').hidden = !(p.mode === 'rilievo' || p.mode === 'filo');
   $('ringBox').hidden = !p.ring;
-  $('ringAngleTxt').textContent = `${Math.round(p.ringAngle)}°`;
+  if (document.activeElement !== $('ringAngleRange')) $('ringAngleRange').value = ((Math.round(p.ringAngle) % 360) + 360) % 360;
   const raster = state.kind === 'img';
   $('rasterBox').hidden = !raster;
   $('svgHint').hidden = raster;
@@ -208,7 +206,7 @@ renderer.domElement.addEventListener('pointermove', (ev) => {
   const b = state.result.ring.base;
   let a = (Math.atan2(pt.y - b[1], pt.x - b[0]) * 180) / Math.PI;
   if (a < 0) a += 360;
-  $('ringAngle').value = Math.round(a);
+  $('ringAngle').value = Math.round(a) % 360;
   schedule(0);
 });
 const endDrag = () => { if (!dragging) return; dragging = false; controls.enabled = true; viewer.classList.remove('drag-ring'); };
@@ -409,6 +407,8 @@ for (const el of document.querySelectorAll('.panel input')) {
   el.addEventListener('input', () => schedule(el.type === 'range' ? 20 : 120));
   el.addEventListener('change', () => schedule(0));
 }
+// cursore dei gradi -> campo numerico (il campo è il parametro vero)
+$('ringAngleRange').addEventListener('input', () => { $('ringAngle').value = $('ringAngleRange').value; schedule(20); });
 for (const r of document.querySelectorAll('input[name=view]')) r.addEventListener('change', () => fitCamera(r.value));
 
 writeParams({ ...DEFAULTS, ...UI_DEFAULTS, ...store.get('params', {}) });

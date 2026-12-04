@@ -38,7 +38,10 @@ export const TEXT = {
   'Arrotonda': 'Smooth',
   'Raggio angoli': 'Corner radius',
   'Base senza buchi (riempie l\'interno delle lettere)': 'Solid base (fills the inside of letters)',
-  'Segue la forma del disegno. "Arrotonda" chiude le rientranze strette, per esempio tra le lettere.': 'Follows the shape of the design. "Smooth" closes narrow gaps, for example between letters.',
+  'Segue la forma del disegno. "Arrotonda" è il raggio degli angoli e chiude le rientranze strette (tra le lettere): 0 = spigoli vivi.': 'Follows the shape of the design. "Smooth" is the corner radius and closes narrow gaps (between letters): 0 = sharp corners.',
+  'gradi': 'degrees',
+  'Posizione dell\'anello': 'Loop position',
+  'Gradi dell\'anello': 'Loop angle',
   'Una targhetta rettangolare attorno al disegno, con gli angoli arrotondati.': 'A rectangular tag around the design, with rounded corners.',
   'Un medaglione rotondo attorno al disegno.': 'A round medallion around the design.',
 
@@ -49,8 +52,8 @@ export const TEXT = {
   'Foro': 'Hole',
   'Bordo': 'Rim',
   'Sposta': 'Offset',
-  'Puoi anche trascinare l\'anello nell\'anteprima 3D. "Sposta" lo allontana dalla base (o lo fa rientrare, con valori negativi).':
-    'You can also drag the loop in the 3D preview. "Offset" moves it away from the base (or into it, with negative values).',
+  '0° = destra, 90° = in alto, 180° = sinistra. Puoi anche trascinare l\'anello nell\'anteprima 3D. "Sposta" lo allontana dalla base (o lo fa rientrare, con valori negativi).':
+    '0° = right, 90° = up, 180° = left. You can also drag the loop in the 3D preview. "Offset" moves it away from the base (or into it, with negative values).',
 
   // stampa
   'Stampa': 'Print',
@@ -58,7 +61,6 @@ export const TEXT = {
   'In rilievo': 'Raised',
   'A filo': 'Flush',
   'Inciso': 'Engraved',
-  'Traforato': 'Cut-out',
   'Spessore base': 'Base thickness',
   'Rilievo': 'Relief',
   'Profondità': 'Depth',
@@ -70,7 +72,6 @@ export const TEXT = {
   'Il disegno sporge sopra la base: due colori con il cambio filamento, oppure uno solo.': 'The design stands out above the base: two colors with a filament changer, or just one.',
   'Il disegno è incassato nella base e arriva a filo: superficie liscia, a due colori.': 'The design is inlaid into the base, flush with it: a smooth two-color surface.',
   'Il disegno è scavato nella base. Un colore solo.': 'The design is carved into the base. Single color.',
-  'Il disegno diventa un buco passante. Un colore solo.': 'The design becomes a through-hole. Single color.',
 
   // scarica
   'Scarica': 'Download',
@@ -124,9 +125,7 @@ export const TEXT = {
   'Il disegno è vuoto.': 'The design is empty.',
   'La base è vuota: aumenta il margine.': 'The base is empty: increase the margin.',
   'Il disegno non cade dentro la base.': 'The design is not inside the base.',
-  'Traforando il disegno non resta niente della base.': 'Cutting out the design leaves nothing of the base.',
   'Il foro dell\'anello taglia il disegno: spostalo, allontanalo o aumenta il margine.': 'The loop hole cuts into the design: move it, offset it outwards or increase the margin.',
-  '1 pezzo resta staccato (es. il centro di una "O"): cadrà via. Usa "In rilievo" o ingrossa il disegno.': '1 piece is left floating (e.g. the middle of an "O"): it will fall out. Use "Raised" or thicken the design.',
   'Il disegno è vuoto: forse è tutto chiaro? Prova a togliere "Le parti chiare sono vuoti".': 'The design is empty: is it all light colored? Try turning off "Light parts are empty".',
   'Il file non è un SVG valido.': 'The file is not a valid SVG.',
   'Nel file non ci sono forme da usare.': 'The file has no shapes to use.',
@@ -149,7 +148,6 @@ export const HTML = {
 
 export const PATTERNS = [
   [new RegExp(`^Pronto · ${N} ms$`), 'Ready · $1 ms'],
-  [new RegExp(`^${N} pezzi restano staccati \\(es\\. il centro delle "O"\\): cadranno via\\. Usa "In rilievo" o ingrossa il disegno\\.$`), '$1 pieces are left floating (e.g. the middle of the "O"s): they will fall out. Use "Raised" or thicken the design.'],
   [new RegExp(`^Ci sono tratti più sottili di ${N} mm \\(in rosso\\): rischiano di non stamparsi\\. Prova "Ingrossa il disegno"\\.$`), 'Some strokes are thinner than $1 mm (in red): they may not print. Try "Thicken design".'],
   [new RegExp(`^L'intarsio \\(${N} mm\\) lascia meno di ${N} mm di base: aumenta lo spessore o riduci la profondità\\.$`), 'The inlay ($1 mm) leaves less than $2 mm of base: increase the thickness or reduce the depth.'],
   [new RegExp(`^L'incisione \\(${N} mm\\) lascia meno di ${N} mm di base: aumenta lo spessore o riduci la profondità\\.$`), 'The engraving ($1 mm) leaves less than $2 mm of base: increase the thickness or reduce the depth.'],

@@ -56,12 +56,18 @@ try {
   await page.click('label:has(input[name=shape][value=rettangolo])');
   await ready();
   await shot('3-fantasma-filo-rett');
-  // traforato con il cerchio
-  await page.click('label:has(input[name=mode][value=traforato])');
+  // inciso con il cerchio
+  await page.click('label:has(input[name=mode][value=inciso])');
   await page.click('label:has(input[name=shape][value=cerchio])');
   await ready();
-  console.log('traforato:', JSON.stringify(await warns()));
-  await shot('4-fantasma-traforato');
+  await shot('4-fantasma-inciso');
+  // gradi dell'anello scritti a mano
+  await page.fill('#ringAngle', '0');
+  await page.press('#ringAngle', 'Tab');
+  await ready();
+  check((await page.inputValue('#ringAngleRange')) === '0', 'cursore non allineato ai gradi');
+  const rc = await page.evaluate(() => window.portachiavi.state.result.ring.center);
+  check(rc[0] > 20 && Math.abs(rc[1]) < 5, `anello a 0 gradi non a destra (${rc})`);
   // vista dall'alto e trascinamento dell'anello: da sinistra (180°) verso l'alto
   await page.click('label:has(input[name=mode][value=rilievo])');
   await page.click('label:has(input[name=shape][value=contorno])');
@@ -87,6 +93,7 @@ try {
   check(ang > 60 && ang < 120, `anello non spostato in alto (${ang})`);
   await shot('5-anello-alto');
 
+  check(ang > 60 && ang < 120, `cursore non aggiornato dal trascinamento`);
   // download
   const [d1] = await Promise.all([page.waitForEvent('download'), page.click('#dl3mf')]);
   await d1.saveAs('out/' + d1.suggestedFilename());

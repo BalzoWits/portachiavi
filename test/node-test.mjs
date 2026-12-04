@@ -29,7 +29,7 @@ check(Math.abs(db.max[0] - db.min[0] - DEFAULTS.width) < 0.01, `larghezza disegn
 check(design.decompose().length >= 3, 'pezzi del disegno');
 
 for (const shape of ['contorno', 'rettangolo', 'cerchio']) {
-  for (const mode of ['rilievo', 'filo', 'inciso', 'traforato']) {
+  for (const mode of ['rilievo', 'filo', 'inciso']) {
     const p = { ...DEFAULTS, shape, mode, ringAngle: shape === 'cerchio' ? 90 : 180 };
     const t0 = performance.now();
     const r = buildKeychain(wasm, design, p);
@@ -54,9 +54,12 @@ const rThin = buildKeychain(wasm, design, { ...DEFAULTS, grow: 0 });
 check(rThin.warnings.some((w) => w.includes('sottili')), 'manca avviso tratti sottili');
 const rGrow = buildKeychain(wasm, design, { ...DEFAULTS, grow: 0.35 });
 check(!rGrow.warnings.some((w) => w.includes('sottili')), 'avviso tratti sottili anche ingrossando');
-// traforato: il centro della "O" resta staccato
-const rCut = buildKeychain(wasm, design, { ...DEFAULTS, mode: 'traforato' });
-check(rCut.warnings.some((w) => w.includes('stacca')), 'manca avviso pezzi staccati');
+// arrotonda: con 0 un quadrato resta a spigoli vivi (area piena del quadrato allargato), con 2 gli angoli si smussano
+const sq = buildDesign(wasm, [{ kind: 'fill', rule: 'nonzero', polys: [[[0, 0], [40, 0], [40, 40], [0, 40]]] }], DEFAULTS);
+const sharp = buildKeychain(wasm, sq, { ...DEFAULTS, ring: false, smooth: 0 }).outline.area();
+const round = buildKeychain(wasm, sq, { ...DEFAULTS, ring: false, smooth: 2 }).outline.area();
+check(Math.abs(sharp - 46 * 46) < 0.5, `arrotonda 0: area ${sharp.toFixed(2)} invece di 2116`);
+check(round < sharp - 2, `arrotonda 2: angoli non smussati (${round.toFixed(2)})`);
 // anello in tutte le direzioni: il foro deve restare libero (genus 1 nel rettangolo pieno in rilievo)
 for (let a = 0; a < 360; a += 45) {
   const r = buildKeychain(wasm, design, { ...DEFAULTS, shape: 'rettangolo', ringAngle: a });

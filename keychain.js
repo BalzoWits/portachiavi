@@ -9,14 +9,14 @@ export const DEFAULTS = {
   grow: 0,            // ingrossa il disegno (offset), per i tratti troppo sottili
   shape: 'contorno',  // contorno | rettangolo | cerchio
   margin: 3,          // bordo della base attorno al disegno
-  smooth: 2,          // contorno: arrotonda le rientranze (chiude gli spazi tra le lettere)
+  smooth: 2,          // contorno: raggio degli angoli e delle rientranze (0 = spigoli vivi)
   fillHoles: true,    // contorno: niente buchi nella base (dentro la "O", tra le lettere)
   corner: 4,          // rettangolo: raggio degli angoli
-  mode: 'rilievo',    // rilievo | filo | inciso | traforato
+  mode: 'rilievo',    // rilievo | filo | inciso
   T: 3,               // spessore della base
   H: 1.2,             // altezza del rilievo / profondità dell'incisione o dell'intarsio
   ring: true,
-  ringAngle: 180,     // direzione dell'anello dal centro della base (gradi, 0 = destra, 90 = alto)
+  ringAngle: 90,      // direzione dell'anello dal centro della base (gradi, 0 = destra, 90 = alto)
   hole: 5,            // diametro del foro
   ringWall: 2.6,      // materiale attorno al foro
   ringShift: 0,       // sposta l'anello più in fuori (+) o più dentro (-)
@@ -131,9 +131,13 @@ export function buildKeychain(wasm, design0, params) {
     base = CrossSection.circle(R + margin, SEG * 2).translate(c);
   } else {
     let o = p.fillHoles ? outerOnly(CrossSection, design) : design;
+    // margine a spigoli vivi; poi "Arrotonda" = raggio sia delle rientranze (chiusura) sia degli
+    // spigoli sporgenti (apertura). Apertura al massimo pari al margine: non deve mangiare il disegno.
     const sm = Math.max(0, p.smooth);
-    o = o.offset(margin + sm, 'Round', 2, SEG);
-    if (sm > 0) o = o.offset(-sm, 'Round', 2, SEG);
+    o = o.offset(margin, 'Miter', 2, SEG);
+    if (sm > 0) o = o.offset(sm, 'Round', 2, SEG).offset(-sm, 'Round', 2, SEG);
+    const so = Math.min(sm, margin);
+    if (so > 0) o = o.offset(-so, 'Round', 2, SEG).offset(so, 'Round', 2, SEG);
     if (p.fillHoles) o = outerOnly(CrossSection, o);
     base = o;
   }
@@ -179,20 +183,10 @@ export function buildKeychain(wasm, design0, params) {
     solids.base = outline.extrude(T).subtract(inside.extrude(H + 0.01).translate([0, 0, T - H]));
     solids.top = inside.extrude(H).translate([0, 0, T - H]);
     printed2D = inside;
-  } else if (p.mode === 'inciso') {
+  } else { // inciso
     if (T - H < LIMITS.minBase) throw new Error(`L'incisione (${fmt(H)} mm) lascia meno di ${fmt(LIMITS.minBase)} mm di base: aumenta lo spessore o riduci la profondità.`);
     solids.base = outline.extrude(T).subtract(inside.extrude(H + 1).translate([0, 0, T - H]));
     printed2D = inside;
-  } else { // traforato
-    const cut = outline.subtract(inside);
-    if (cut.isEmpty()) throw new Error('Traforando il disegno non resta niente della base.');
-    const pieces = cut.decompose();
-    if (pieces.length > 1) {
-      const n = pieces.length - 1;
-      warnings.push(n === 1 ? '1 pezzo resta staccato (es. il centro di una "O"): cadrà via. Usa "In rilievo" o ingrossa il disegno.' : `${n} pezzi restano staccati (es. il centro delle "O"): cadranno via. Usa "In rilievo" o ingrossa il disegno.`);
-    }
-    solids.base = cut.extrude(T);
-    printed2D = cut;
   }
 
   // ---- tratti troppo sottili: quello che sparisce con un'apertura morfologica di minWidth

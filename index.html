@@ -85,9 +85,12 @@
       <h2>Anello</h2>
       <label class="chk opt"><input id="ring" type="checkbox" checked> Anello per il portachiavi</label>
       <div id="ringBox">
-        <label>Posizione <span class="unit" id="ringAngleTxt">180°</span>
-          <input id="ringAngle" type="range" min="0" max="359" step="1" value="180">
-        </label>
+        <div class="anglerow">
+          <label>Posizione <span class="unit">gradi</span>
+            <input id="ringAngleRange" type="range" min="0" max="359" step="1" value="90" aria-label="Posizione dell'anello">
+          </label>
+          <input id="ringAngle" type="number" min="0" max="359" step="1" value="90" aria-label="Gradi dell'anello">
+        </div>
         <div class="row3">
           <label>Foro <span class="unit">mm</span>
             <input id="hole" type="number" min="2" max="12" step="0.5" value="5">
@@ -99,7 +102,7 @@
             <input id="ringShift" type="number" min="-6" max="10" step="0.5" value="0">
           </label>
         </div>
-        <p class="hint">Puoi anche trascinare l'anello nell'anteprima 3D. "Sposta" lo allontana dalla base (o lo fa rientrare, con valori negativi).</p>
+        <p class="hint">0° = destra, 90° = in alto, 180° = sinistra. Puoi anche trascinare l'anello nell'anteprima 3D. "Sposta" lo allontana dalla base (o lo fa rientrare, con valori negativi).</p>
       </div>
     </section>
 
@@ -109,7 +112,6 @@
         <label><input type="radio" name="mode" value="rilievo" checked> In rilievo</label>
         <label><input type="radio" name="mode" value="filo"> A filo</label>
         <label><input type="radio" name="mode" value="inciso"> Inciso</label>
-        <label><input type="radio" name="mode" value="traforato"> Traforato</label>
       </div>
       <p class="hint" id="modeHint"></p>
       <div class="row">
